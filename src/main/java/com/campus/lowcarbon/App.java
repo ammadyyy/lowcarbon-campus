@@ -1,14 +1,29 @@
 package com.campus.lowcarbon;
 
+import java.awt.GraphicsEnvironment;
+
 import com.campus.lowcarbon.dao.DaoFactory;
 import com.campus.lowcarbon.dao.Database;
 import com.campus.lowcarbon.service.CategoryService;
 import com.campus.lowcarbon.service.DataSeeder;
+import com.campus.lowcarbon.service.ExchangeService;
 import com.campus.lowcarbon.service.ItemService;
+import com.campus.lowcarbon.service.MessageService;
+import com.campus.lowcarbon.service.ReviewService;
 import com.campus.lowcarbon.service.UserService;
+import com.campus.lowcarbon.ui.LoginFrame;
+import com.campus.lowcarbon.ui.UiSupport;
 
 /**
- * 程序入口（迭代二：控制台版本；迭代三替换为 Swing 界面时仅改这一层）。
+ * 程序入口。
+ * <p>
+ * 启动方式（jar 已内置 SQLite 驱动与全部依赖）：
+ * </p>
+ * <ul>
+ *   <li>{@code java -jar lowcarbon-campus-0.3.0.jar}：启动 Swing 界面（迭代三主入口）</li>
+ *   <li>{@code java -jar lowcarbon-campus-0.3.0.jar demo}：跑无界面的业务演示（答辩用）</li>
+ *   <li>{@code java -jar lowcarbon-campus-0.3.0.jar console}：启动迭代二的控制台版本</li>
+ * </ul>
  */
 public final class App {
 
@@ -23,16 +38,37 @@ public final class App {
         UserService userService = new UserService(factory.userDao());
         CategoryService categoryService = new CategoryService(factory.categoryDao());
         ItemService itemService = new ItemService(factory.userDao(), factory.itemDao(), factory.categoryDao());
+        ExchangeService exchangeService = new ExchangeService(factory.userDao(), factory.itemDao(),
+                factory.exchangeRecordDao());
+        ReviewService reviewService = new ReviewService(factory.reviewDao(), factory.exchangeRecordDao(),
+                userService);
+        MessageService messageService = new MessageService(factory.userDao(), factory.itemDao(),
+                factory.itemMessageDao());
 
         new DataSeeder(userService, categoryService).bootstrap();
 
-        System.out.println("数据库文件：" + safePath(database));
-
-        if (args.length > 0 && ("demo".equalsIgnoreCase(args[0]) || "--demo".equalsIgnoreCase(args[0]))) {
-            new DemoRunner(userService, itemService, categoryService).run();
+        String mode = args.length > 0 ? args[0].toLowerCase() : "gui";
+        if ("demo".equals(mode) || "--demo".equals(mode)) {
+            System.out.println("数据库文件：" + safePath(database));
+            new DemoRunner(userService, itemService, categoryService,
+                    exchangeService, reviewService, messageService).run();
             return;
         }
-        new ConsoleApp(userService, itemService, categoryService).start();
+        if ("console".equals(mode) || "--console".equals(mode)) {
+            System.out.println("数据库文件：" + safePath(database));
+            new ConsoleApp(userService, itemService, categoryService).start();
+            return;
+        }
+        if (GraphicsEnvironment.isHeadless()) {
+            System.out.println("当前环境没有图形界面，自动切换到控制台版本。");
+            System.out.println("数据库文件：" + safePath(database));
+            new ConsoleApp(userService, itemService, categoryService).start();
+            return;
+        }
+        UiSupport.installLookAndFeel();
+        LoginFrame loginFrame = new LoginFrame(userService, itemService, categoryService,
+                exchangeService, reviewService, messageService);
+        loginFrame.setVisible(true);
     }
 
     private static String safePath(Database database) {

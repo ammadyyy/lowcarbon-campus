@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.campus.lowcarbon.common.NotFoundException;
+import com.campus.lowcarbon.common.PermissionException;
 import com.campus.lowcarbon.common.ValidationException;
 import com.campus.lowcarbon.common.Validators;
 import com.campus.lowcarbon.dao.CategoryDao;
@@ -112,6 +113,25 @@ public class ItemService {
     /** 重新上架自己的物品。 */
     public Item relist(long actorId, long itemId) {
         return changeStatus(actorId, itemId, ItemStatus.ON_SALE);
+    }
+
+    /**
+     * 管理员强制下架违规物品（不要求物品归属）。
+     *
+     * @throws PermissionException 操作者不是管理员
+     */
+    public Item forceOffShelf(long actorId, long itemId) {
+        User actor = requireActiveUser(actorId);
+        if (!actor.isAdmin()) {
+            throw new PermissionException("只有管理员才能强制下架物品");
+        }
+        Item item = requireItem(itemId);
+        Item changed = item.changeStatus(ItemStatus.OFF_SHELF);
+        if (!itemDao.updateStatus(itemId, ItemStatus.OFF_SHELF)) {
+            throw new NotFoundException("物品不存在：" + itemId);
+        }
+        log.warn("管理员强制下架：item={}, owner={}, admin={}", itemId, item.getOwnerId(), actorId);
+        return changed;
     }
 
     private Item changeStatus(long actorId, long itemId, ItemStatus target) {

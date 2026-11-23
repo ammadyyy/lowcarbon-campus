@@ -13,8 +13,11 @@ import com.campus.lowcarbon.domain.ItemCondition;
 import com.campus.lowcarbon.domain.TradeType;
 import com.campus.lowcarbon.domain.User;
 import com.campus.lowcarbon.service.CategoryService;
+import com.campus.lowcarbon.service.ExchangeService;
 import com.campus.lowcarbon.service.ItemDraft;
 import com.campus.lowcarbon.service.ItemService;
+import com.campus.lowcarbon.service.MessageService;
+import com.campus.lowcarbon.service.ReviewService;
 import com.campus.lowcarbon.service.UserService;
 
 /**
@@ -30,6 +33,9 @@ public final class TestContext {
     private final UserService userService;
     private final ItemService itemService;
     private final CategoryService categoryService;
+    private final ExchangeService exchangeService;
+    private final ReviewService reviewService;
+    private final MessageService messageService;
 
     public TestContext(Path directory) {
         Path file = directory.resolve("campus-test.db");
@@ -40,6 +46,11 @@ public final class TestContext {
         this.userService = new UserService(daoFactory.userDao(), new Passwords(TEST_ITERATIONS));
         this.categoryService = new CategoryService(daoFactory.categoryDao());
         this.itemService = new ItemService(daoFactory.userDao(), daoFactory.itemDao(), daoFactory.categoryDao());
+        this.exchangeService = new ExchangeService(daoFactory.userDao(), daoFactory.itemDao(),
+                daoFactory.exchangeRecordDao());
+        this.reviewService = new ReviewService(daoFactory.reviewDao(), daoFactory.exchangeRecordDao(), userService);
+        this.messageService = new MessageService(daoFactory.userDao(), daoFactory.itemDao(),
+                daoFactory.itemMessageDao());
     }
 
     public Database database() {
@@ -60,6 +71,18 @@ public final class TestContext {
 
     public CategoryService categoryService() {
         return categoryService;
+    }
+
+    public ExchangeService exchangeService() {
+        return exchangeService;
+    }
+
+    public ReviewService reviewService() {
+        return reviewService;
+    }
+
+    public MessageService messageService() {
+        return messageService;
     }
 
     /** 建一个学生账号。 */

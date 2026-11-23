@@ -158,11 +158,23 @@ public final class Passwords {
         if (length < 8) {
             throw new ValidationException("随机口令长度不能小于 8");
         }
-        String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-        StringBuilder builder = new StringBuilder(length);
-        for (int i = 0; i < length; i++) {
-            builder.append(alphabet.charAt(RANDOM.nextInt(alphabet.length())));
+        String letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+        String digits = "23456789";
+        String alphabet = letters + digits;
+        char[] chars = new char[length];
+        // 先各放一个字母和一个数字，保证生成的随机口令一定满足口令策略，
+        // 再把它们打散，避免"第 1 位永远是字母"这种可预测的规律。
+        chars[0] = letters.charAt(RANDOM.nextInt(letters.length()));
+        chars[1] = digits.charAt(RANDOM.nextInt(digits.length()));
+        for (int i = 2; i < length; i++) {
+            chars[i] = alphabet.charAt(RANDOM.nextInt(alphabet.length()));
         }
-        return builder.toString();
+        for (int i = length - 1; i > 0; i--) {
+            int j = RANDOM.nextInt(i + 1);
+            char swap = chars[i];
+            chars[i] = chars[j];
+            chars[j] = swap;
+        }
+        return new String(chars);
     }
 }

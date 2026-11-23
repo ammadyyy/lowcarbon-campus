@@ -1,8 +1,9 @@
 -- ============================================================
 -- 低碳校园资源循环流转桌面系统 · 数据库初始化脚本（SQLite 3）
 -- 迭代一产出：完整的表结构设计
--- 迭代二使用：users / categories / items / favorites
--- 迭代三、四使用：exchange_records / reviews / operation_logs
+-- 迭代二启用：users / categories / items / favorites
+-- 迭代三启用：exchange_records / reviews / item_messages
+-- 迭代四启用：operation_logs（关键操作审计）
 -- 用法：sqlite3 campus.db < schema.sql
 -- ============================================================
 
@@ -105,7 +106,23 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 
 -- ------------------------------------------------------------
--- 7. 操作日志表（迭代四接入：日志记录关键操作）
+-- 7. 物品留言表（迭代三接入：供需沟通）
+--    买卖双方围绕某件物品的公开留言，发起流转申请前先沟通细节。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS item_messages (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id      INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    from_user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    to_user_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    content      TEXT    NOT NULL,
+    created_at   TEXT    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_message_item ON item_messages (item_id, id);
+CREATE INDEX IF NOT EXISTS idx_message_to   ON item_messages (to_user_id);
+
+-- ------------------------------------------------------------
+-- 8. 操作日志表（迭代四接入：日志记录关键操作）
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS operation_logs (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

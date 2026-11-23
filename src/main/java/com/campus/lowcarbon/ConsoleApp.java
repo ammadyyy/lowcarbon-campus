@@ -20,7 +20,7 @@ import com.campus.lowcarbon.service.UserService;
 
 /**
  * 迭代二的控制台交互界面（Swing 界面在迭代三接入，业务层无需改动）。
- * <p>启动：{@code java -jar lowcarbon-campus-0.2.0.jar}，演示：追加参数 {@code demo}。</p>
+ * <p>启动：{@code java -jar lowcarbon-campus-0.3.0.jar}，演示：追加参数 {@code demo}。</p>
  */
 public class ConsoleApp {
 
