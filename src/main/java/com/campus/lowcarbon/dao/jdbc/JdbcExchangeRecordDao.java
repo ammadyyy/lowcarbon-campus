@@ -5,7 +5,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -20,6 +19,8 @@ import com.campus.lowcarbon.domain.ExchangeStatus;
 /**
  * 基于 JDBC + SQLite 的流转记录 DAO。
  * <p>状态字面量统一走 {@link ExchangeStatus#code()}，与建表脚本的 CHECK 约束保持一致。</p>
+ * <p>迭代四重构：查询/统计/更新改用 {@link BaseJdbcDao} 的模板方法，
+ * 删除了原先各自复制的 {@code query(sql, id)} 与手写 COUNT 流程。</p>
  */
 public class JdbcExchangeRecordDao extends BaseJdbcDao implements ExchangeRecordDao {
 
@@ -39,71 +40,50 @@ public class JdbcExchangeRecordDao extends BaseJdbcDao implements ExchangeRecord
         return withConnection(connection -> {
             try (PreparedStatement statement =
                          connection.prepareStatement(SQL_INSERT, Statement.RETURN_GENERATED_KEYS)) {
-                statement.setLong(1, record.getItemId());
-                statement.setLong(2, record.getRequesterId());
-                statement.setLong(3, record.getOwnerId());
-                statement.setString(4, record.getMessage());
-                statement.setString(5, record.getStatus().code());
-                statement.setString(6, toDbTime(record.getCreatedAt()));
-                statement.setString(7, record.getFinishedAt() == null
-                        ? null : toDbTime(record.getFinishedAt()));
+                bind(statement, record.getItemId(), record.getRequesterId(), record.getOwnerId(),
+                        record.getMessage(), record.getStatus().code(), record.getCreatedAt(),
+                        record.getFinishedAt());
                 statement.executeUpdate();
-                long id = generatedKey(statement);
-                return record.toBuilder().id(id).build();
+                return record.toBuilder().id(generatedKey(statement)).build();
             }
         });
     }
 
     @Override
     public Optional<ExchangeRecord> findById(long id) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT " + COLUMNS + " FROM exchange_records WHERE id = ?")) {
-                statement.setLong(1, id);
-                try (ResultSet rows = statement.executeQuery()) {
-                    return rows.next() ? Optional.of(map(rows)) : Optional.<ExchangeRecord>empty();
-                }
-            }
-        });
+        return queryOne("SELECT " + COLUMNS + " FROM exchange_records WHERE id = ?",
+                JdbcExchangeRecordDao::map, id);
     }
 
     @Override
     public List<ExchangeRecord> findByItem(long itemId) {
-        return query("SELECT " + COLUMNS + " FROM exchange_records WHERE item_id = ? "
-                + "ORDER BY id DESC", itemId);
+        return queryList("SELECT " + COLUMNS + " FROM exchange_records WHERE item_id = ? "
+                + "ORDER BY id DESC", JdbcExchangeRecordDao::map, itemId);
     }
 
     @Override
     public List<ExchangeRecord> findRequestedBy(long requesterId) {
-        return query("SELECT " + COLUMNS + " FROM exchange_records WHERE requester_id = ? "
-                + "ORDER BY id DESC", requesterId);
+        return queryList("SELECT " + COLUMNS + " FROM exchange_records WHERE requester_id = ? "
+                + "ORDER BY id DESC", JdbcExchangeRecordDao::map, requesterId);
     }
 
     @Override
     public List<ExchangeRecord> findReceivedBy(long ownerId) {
-        return query("SELECT " + COLUMNS + " FROM exchange_records WHERE owner_id = ? "
-                + "ORDER BY id DESC", ownerId);
+        return queryList("SELECT " + COLUMNS + " FROM exchange_records WHERE owner_id = ? "
+                + "ORDER BY id DESC", JdbcExchangeRecordDao::map, ownerId);
     }
 
     @Override
     public List<ExchangeRecord> findOpenByItem(long itemId) {
-        return query("SELECT " + COLUMNS + " FROM exchange_records WHERE item_id = ? "
-                + "AND status IN ('PENDING', 'ACCEPTED') ORDER BY id DESC", itemId);
+        return queryList("SELECT " + COLUMNS + " FROM exchange_records WHERE item_id = ? "
+                + "AND status IN ('PENDING', 'ACCEPTED') ORDER BY id DESC",
+                JdbcExchangeRecordDao::map, itemId);
     }
 
     @Override
     public boolean existsOpen(long itemId, long requesterId) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM exchange_records WHERE item_id = ? AND requester_id = ? "
-                            + "AND status IN ('PENDING', 'ACCEPTED')")) {
-                statement.setLong(1, itemId);
-                statement.setLong(2, requesterId);
-                try (ResultSet rows = statement.executeQuery()) {
-                    return rows.next() && rows.getInt(1) > 0;
-                }
-            }
-        });
+        return queryInt("SELECT COUNT(*) FROM exchange_records WHERE item_id = ? AND requester_id = ? "
+                + "AND status IN ('PENDING', 'ACCEPTED')", itemId, requesterId) > 0;
     }
 
     @Override
@@ -111,43 +91,19 @@ public class JdbcExchangeRecordDao extends BaseJdbcDao implements ExchangeRecord
         if (recordId <= 0) {
             throw new DaoException("更新流转记录失败：缺少主键");
         }
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "UPDATE exchange_records SET status = ?, finished_at = ? WHERE id = ?")) {
-                statement.setString(1, status.code());
-                statement.setString(2, finishedAt == null ? null : toDbTime(finishedAt));
-                statement.setLong(3, recordId);
-                return statement.executeUpdate() > 0;
-            }
-        });
+        return update("UPDATE exchange_records SET status = ?, finished_at = ? WHERE id = ?",
+                status.code(), finishedAt, recordId) > 0;
     }
 
     @Override
     public int countByStatus(ExchangeStatus status) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM exchange_records WHERE status = ?")) {
-                statement.setString(1, status.code());
-                try (ResultSet rows = statement.executeQuery()) {
-                    return rows.next() ? rows.getInt(1) : 0;
-                }
-            }
-        });
+        return queryInt("SELECT COUNT(*) FROM exchange_records WHERE status = ?", status.code());
     }
 
-    private List<ExchangeRecord> query(String sql, long parameter) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setLong(1, parameter);
-                try (ResultSet rows = statement.executeQuery()) {
-                    List<ExchangeRecord> records = new ArrayList<ExchangeRecord>();
-                    while (rows.next()) {
-                        records.add(map(rows));
-                    }
-                    return records;
-                }
-            }
-        });
+    @Override
+    public List<ExchangeRecord> findAll() {
+        return queryList("SELECT " + COLUMNS + " FROM exchange_records ORDER BY id DESC",
+                JdbcExchangeRecordDao::map);
     }
 
     private static ExchangeRecord map(ResultSet rows) throws SQLException {

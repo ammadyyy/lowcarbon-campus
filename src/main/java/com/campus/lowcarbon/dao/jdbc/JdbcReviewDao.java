@@ -4,7 +4,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.List;
 
 import com.campus.lowcarbon.dao.BaseJdbcDao;
@@ -30,12 +29,8 @@ public class JdbcReviewDao extends BaseJdbcDao implements ReviewDao {
         return withConnection(connection -> {
             try (PreparedStatement statement =
                          connection.prepareStatement(SQL_INSERT, Statement.RETURN_GENERATED_KEYS)) {
-                statement.setLong(1, review.getRecordId());
-                statement.setLong(2, review.getRaterId());
-                statement.setLong(3, review.getTargetId());
-                statement.setInt(4, review.getScore());
-                statement.setString(5, review.getComment());
-                statement.setString(6, toDbTime(review.getCreatedAt()));
+                bind(statement, review.getRecordId(), review.getRaterId(), review.getTargetId(),
+                        review.getScore(), review.getComment(), review.getCreatedAt());
                 statement.executeUpdate();
                 return review.toBuilder().id(generatedKey(statement)).build();
             }
@@ -44,73 +39,33 @@ public class JdbcReviewDao extends BaseJdbcDao implements ReviewDao {
 
     @Override
     public List<Review> findByRecord(long recordId) {
-        return query("SELECT " + COLUMNS + " FROM reviews WHERE record_id = ? ORDER BY id", recordId);
+        return queryList("SELECT " + COLUMNS + " FROM reviews WHERE record_id = ? ORDER BY id",
+                JdbcReviewDao::map, recordId);
     }
 
     @Override
     public List<Review> findByTarget(long targetId) {
-        return query("SELECT " + COLUMNS + " FROM reviews WHERE target_id = ? ORDER BY id DESC", targetId);
+        return queryList("SELECT " + COLUMNS + " FROM reviews WHERE target_id = ? ORDER BY id DESC",
+                JdbcReviewDao::map, targetId);
     }
 
     @Override
     public int countByTarget(long targetId) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM reviews WHERE target_id = ?")) {
-                statement.setLong(1, targetId);
-                try (ResultSet rows = statement.executeQuery()) {
-                    return rows.next() ? rows.getInt(1) : 0;
-                }
-            }
-        });
+        return queryInt("SELECT COUNT(*) FROM reviews WHERE target_id = ?", targetId);
     }
 
     @Override
     public double averageScoreByTarget(long targetId) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT AVG(score) FROM reviews WHERE target_id = ?")) {
-                statement.setLong(1, targetId);
-                try (ResultSet rows = statement.executeQuery()) {
-                    if (!rows.next()) {
-                        return 0.0d;
-                    }
-                    double average = rows.getDouble(1);
-                    return rows.wasNull() ? 0.0d : average;
-                }
-            }
-        });
+        return queryDouble("SELECT AVG(score) FROM reviews WHERE target_id = ?", targetId);
     }
 
     @Override
     public boolean existsByRecordAndRater(long recordId, long raterId) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM reviews WHERE record_id = ? AND rater_id = ?")) {
-                statement.setLong(1, recordId);
-                statement.setLong(2, raterId);
-                try (ResultSet rows = statement.executeQuery()) {
-                    return rows.next() && rows.getInt(1) > 0;
-                }
-            }
-        });
+        return queryInt("SELECT COUNT(*) FROM reviews WHERE record_id = ? AND rater_id = ?",
+                recordId, raterId) > 0;
     }
 
-    private List<Review> query(String sql, long parameter) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setLong(1, parameter);
-                try (ResultSet rows = statement.executeQuery()) {
-                    List<Review> reviews = new ArrayList<Review>();
-                    while (rows.next()) {
-                        reviews.add(map(rows));
-                    }
-                    return reviews;
-                }
-            }
-        });
-    }
-
+    /** 行映射：评价不涉及其它实体，直接从结果集构造。 */
     private static Review map(ResultSet rows) throws SQLException {
         return Review.builder()
                 .id(rows.getLong("id"))

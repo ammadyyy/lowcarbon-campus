@@ -22,6 +22,7 @@ import com.campus.lowcarbon.ui.panel.MyItemsPanel;
 import com.campus.lowcarbon.ui.panel.ProfilePanel;
 import com.campus.lowcarbon.ui.panel.PublishPanel;
 import com.campus.lowcarbon.ui.panel.ReviewPanel;
+import com.campus.lowcarbon.ui.panel.StatisticsPanel;
 
 /**
  * 主窗口：左侧功能区用标签页组织，顶栏显示当前用户与信用分，底栏显示全局统计。
@@ -45,6 +46,7 @@ public final class MainFrame extends JFrame implements MainNavigator {
     private final FavoritesPanel favoritesPanel;
     private final ExchangePanel exchangePanel;
     private final ReviewPanel reviewPanel;
+    private final StatisticsPanel statisticsPanel;
     private final ProfilePanel profilePanel;
 
     public MainFrame(UiContext context) {
@@ -59,6 +61,7 @@ public final class MainFrame extends JFrame implements MainNavigator {
         favoritesPanel = new FavoritesPanel(context);
         exchangePanel = new ExchangePanel(context);
         reviewPanel = new ReviewPanel(context);
+        statisticsPanel = new StatisticsPanel(context);
         profilePanel = new ProfilePanel(context);
 
         add(buildHeader(), BorderLayout.NORTH);
@@ -118,6 +121,7 @@ public final class MainFrame extends JFrame implements MainNavigator {
         tabs.addTab("我的收藏", favoritesPanel);
         tabs.addTab("流转中心", exchangePanel);
         tabs.addTab("评价与信用", reviewPanel);
+        tabs.addTab("数据统计", statisticsPanel);
         tabs.addTab("个人中心", profilePanel);
         if (context.isAdmin()) {
             tabs.addTab("管理员后台", new AdminPanel(context));
@@ -185,9 +189,7 @@ public final class MainFrame extends JFrame implements MainNavigator {
             return;
         }
         dispose();
-        LoginFrame login = new LoginFrame(context.userService(), context.itemService(),
-                context.categoryService(), context.exchangeService(), context.reviewService(),
-                context.messageService());
+        LoginFrame login = new LoginFrame(context.application());
         login.setVisible(true);
     }
 }

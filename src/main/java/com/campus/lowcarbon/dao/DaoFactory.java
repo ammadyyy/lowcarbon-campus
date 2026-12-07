@@ -5,6 +5,7 @@ import com.campus.lowcarbon.dao.jdbc.JdbcExchangeRecordDao;
 import com.campus.lowcarbon.dao.jdbc.JdbcItemDao;
 import com.campus.lowcarbon.dao.jdbc.JdbcItemMessageDao;
 import com.campus.lowcarbon.dao.jdbc.JdbcReviewDao;
+import com.campus.lowcarbon.dao.jdbc.JdbcStatisticsDao;
 import com.campus.lowcarbon.dao.jdbc.JdbcUserDao;
 
 /**
@@ -24,6 +25,7 @@ public final class DaoFactory {
     private ExchangeRecordDao exchangeRecordDao;
     private ReviewDao reviewDao;
     private ItemMessageDao itemMessageDao;
+    private StatisticsDao statisticsDao;
 
     public DaoFactory(ConnectionProvider provider) {
         if (provider == null) {
@@ -72,5 +74,12 @@ public final class DaoFactory {
             itemMessageDao = new JdbcItemMessageDao(provider);
         }
         return itemMessageDao;
+    }
+
+    public synchronized StatisticsDao statisticsDao() {
+        if (statisticsDao == null) {
+            statisticsDao = new JdbcStatisticsDao(provider);
+        }
+        return statisticsDao;
     }
 }

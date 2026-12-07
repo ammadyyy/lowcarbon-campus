@@ -1,6 +1,11 @@
 package com.campus.lowcarbon;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -22,8 +27,11 @@ import com.campus.lowcarbon.service.CategoryService;
 import com.campus.lowcarbon.service.ExchangeService;
 import com.campus.lowcarbon.service.ItemDraft;
 import com.campus.lowcarbon.service.ItemService;
+import com.campus.lowcarbon.service.ExportService;
 import com.campus.lowcarbon.service.MessageService;
 import com.campus.lowcarbon.service.ReviewService;
+import com.campus.lowcarbon.service.StatisticsService;
+import com.campus.lowcarbon.service.StatisticsSnapshot;
 import com.campus.lowcarbon.service.UserService;
 
 /**
@@ -48,16 +56,22 @@ public final class DemoRunner {
     private final ExchangeService exchangeService;
     private final ReviewService reviewService;
     private final MessageService messageService;
+    private final StatisticsService statisticsService;
+    private final ExportService exportService;
 
-    public DemoRunner(UserService userService, ItemService itemService, CategoryService categoryService,
-                      ExchangeService exchangeService, ReviewService reviewService,
-                      MessageService messageService) {
-        this.userService = userService;
-        this.itemService = itemService;
-        this.categoryService = categoryService;
-        this.exchangeService = exchangeService;
-        this.reviewService = reviewService;
-        this.messageService = messageService;
+    /**
+     * 迭代四重构：不再逐个接收服务，统一从 {@link ApplicationContext} 取，
+     * 新增服务（统计、导出）不会影响本类构造签名。
+     */
+    public DemoRunner(ApplicationContext application) {
+        this.userService = application.userService();
+        this.itemService = application.itemService();
+        this.categoryService = application.categoryService();
+        this.exchangeService = application.exchangeService();
+        this.reviewService = application.reviewService();
+        this.messageService = application.messageService();
+        this.statisticsService = application.statisticsService();
+        this.exportService = application.exportService();
     }
 
     /** 执行完整演示，输出关键结果。 */
@@ -257,6 +271,44 @@ public final class DemoRunner {
         if (finished != null) {
             System.out.println("「" + itemService.requireItem(finished.getItemId()).getTitle() + "」相关流转 "
                     + exchangeService.listByItem(owner.getId(), finished.getItemId()).size() + " 条");
+        }
+
+        section("11. 数据统计与 CSV 导出（迭代四）");
+        StatisticsSnapshot snapshot = statisticsService.snapshot();
+        System.out.println("用户 " + snapshot.getUserCount() + " 人（封禁 " + snapshot.getBannedUserCount()
+                + "），平均信用分 " + snapshot.getAverageCreditScore());
+        System.out.println("物品 " + snapshot.getItemCount() + " 件：在架 " + snapshot.getOnSaleCount()
+                + "、交易中 " + snapshot.getLockedCount()
+                + "、已下架 " + snapshot.getOffShelfCount()
+                + "、已完成 " + snapshot.getCompletedCount());
+        System.out.println("流转漏斗：" + snapshot.exchangeFunnel()
+                + "，成交率 " + com.campus.lowcarbon.common.Money.percent(snapshot.finishedRate()));
+        System.out.println("评价 " + snapshot.getReviewCount() + " 条，平均 "
+                + snapshot.getAverageReviewScore() + " 星；留言 " + snapshot.getMessageCount() + " 条");
+        System.out.println("分类分布：");
+        for (java.util.Map.Entry<String, Integer> entry : snapshot.getItemCountByCategory().entrySet()) {
+            System.out.println("  - " + entry.getKey() + "：" + entry.getValue() + " 件");
+        }
+        System.out.println("月度新增（近 3 个月）：");
+        for (java.util.Map.Entry<String, Integer> entry : snapshot.getMonthlyItemCount().entrySet()) {
+            System.out.println("  - " + entry.getKey() + "：" + entry.getValue() + " 件");
+        }
+        String stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now());
+        Path directory = Paths.get("exports", "demo-" + stamp);
+        try {
+            List<Path> files = exportService.exportAll(directory);
+            System.out.println("已导出 " + files.size() + " 个 CSV（UTF-8 + BOM，Excel 可直接打开）：");
+            for (Path file : files) {
+                System.out.println("  - " + file.toAbsolutePath());
+            }
+        } catch (IOException ex) {
+            System.out.println("导出失败：" + ex.getMessage());
+        }
+        System.out.println("热门物品（收藏最多）：");
+        print(statisticsService.popularItems(3));
+        System.out.println("信用分最高的用户：");
+        for (User user : statisticsService.mostTrustedUsers(3)) {
+            System.out.println("  - " + user.getUsername() + "（信用分 " + user.getCreditScore() + "）");
         }
     }
 

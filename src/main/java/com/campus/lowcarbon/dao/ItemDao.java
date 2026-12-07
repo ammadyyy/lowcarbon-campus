@@ -28,6 +28,9 @@ public interface ItemDao {
     /** 发布者自己的物品（含已下架、已完成），按发布时间倒序。 */
     List<Item> findByOwner(long ownerId);
 
+    /** 全部物品（含已下架、已完成），供统计与 CSV 导出使用。 */
+    List<Item> findAll();
+
     boolean deleteById(long itemId);
 
     /**

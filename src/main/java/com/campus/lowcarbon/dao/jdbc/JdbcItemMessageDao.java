@@ -4,7 +4,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.List;
 
 import com.campus.lowcarbon.dao.BaseJdbcDao;
@@ -12,7 +11,10 @@ import com.campus.lowcarbon.dao.ConnectionProvider;
 import com.campus.lowcarbon.dao.ItemMessageDao;
 import com.campus.lowcarbon.domain.ItemMessage;
 
-/** 基于 JDBC + SQLite 的物品留言 DAO。 */
+/**
+ * 基于 JDBC + SQLite 的物品留言 DAO。
+ * <p>迭代四重构：查询与计数改走模板方法，去掉重复的 query/COUNT 样板。</p>
+ */
 public class JdbcItemMessageDao extends BaseJdbcDao implements ItemMessageDao {
 
     private static final String COLUMNS = "id, item_id, from_user_id, to_user_id, content, created_at";
@@ -29,11 +31,8 @@ public class JdbcItemMessageDao extends BaseJdbcDao implements ItemMessageDao {
         return withConnection(connection -> {
             try (PreparedStatement statement =
                          connection.prepareStatement(SQL_INSERT, Statement.RETURN_GENERATED_KEYS)) {
-                statement.setLong(1, message.getItemId());
-                statement.setLong(2, message.getFromUserId());
-                statement.setLong(3, message.getToUserId());
-                statement.setString(4, message.getContent());
-                statement.setString(5, toDbTime(message.getCreatedAt()));
+                bind(statement, message.getItemId(), message.getFromUserId(), message.getToUserId(),
+                        message.getContent(), message.getCreatedAt());
                 statement.executeUpdate();
                 return message.toBuilder().id(generatedKey(statement)).build();
             }
@@ -42,41 +41,19 @@ public class JdbcItemMessageDao extends BaseJdbcDao implements ItemMessageDao {
 
     @Override
     public List<ItemMessage> findByItem(long itemId) {
-        return query("SELECT " + COLUMNS + " FROM item_messages WHERE item_id = ? ORDER BY id", itemId);
+        return queryList("SELECT " + COLUMNS + " FROM item_messages WHERE item_id = ? ORDER BY id",
+                JdbcItemMessageDao::map, itemId);
     }
 
     @Override
     public List<ItemMessage> findInbox(long userId) {
-        return query("SELECT " + COLUMNS + " FROM item_messages WHERE to_user_id = ? ORDER BY id DESC",
-                userId);
+        return queryList("SELECT " + COLUMNS + " FROM item_messages WHERE to_user_id = ? ORDER BY id DESC",
+                JdbcItemMessageDao::map, userId);
     }
 
     @Override
     public int countByItem(long itemId) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM item_messages WHERE item_id = ?")) {
-                statement.setLong(1, itemId);
-                try (ResultSet rows = statement.executeQuery()) {
-                    return rows.next() ? rows.getInt(1) : 0;
-                }
-            }
-        });
-    }
-
-    private List<ItemMessage> query(String sql, long parameter) {
-        return withConnection(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setLong(1, parameter);
-                try (ResultSet rows = statement.executeQuery()) {
-                    List<ItemMessage> messages = new ArrayList<ItemMessage>();
-                    while (rows.next()) {
-                        messages.add(map(rows));
-                    }
-                    return messages;
-                }
-            }
-        });
+        return queryInt("SELECT COUNT(*) FROM item_messages WHERE item_id = ?", itemId);
     }
 
     private static ItemMessage map(ResultSet rows) throws SQLException {

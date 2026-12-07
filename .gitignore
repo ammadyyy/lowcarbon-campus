@@ -11,6 +11,9 @@ data/
 *.sqlite
 *.sqlite3
 
+# ---- 导出的 CSV（界面/演示脚本运行时生成） ----
+exports/
+
 # ---- IDE / 编辑器 ----
 .idea/
 *.iml

@@ -34,4 +34,7 @@ public interface ExchangeRecordDao {
 
     /** 按状态统计条数（工作台用）。 */
     int countByStatus(ExchangeStatus status);
+
+    /** 全站流转记录（迭代四 CSV 导出用），最新在前。 */
+    List<ExchangeRecord> findAll();
 }

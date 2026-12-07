@@ -173,6 +173,11 @@ public class JdbcItemDao extends BaseJdbcDao implements ItemDao {
     }
 
     @Override
+    public List<Item> findAll() {
+        return queryList("SELECT " + COLUMNS + " FROM items ORDER BY id", JdbcItemDao::map);
+    }
+
+    @Override
     public boolean deleteById(long itemId) {
         return withConnection(connection -> {
             try (PreparedStatement statement =

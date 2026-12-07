@@ -14,10 +14,12 @@ import com.campus.lowcarbon.domain.TradeType;
 import com.campus.lowcarbon.domain.User;
 import com.campus.lowcarbon.service.CategoryService;
 import com.campus.lowcarbon.service.ExchangeService;
+import com.campus.lowcarbon.service.ExportService;
 import com.campus.lowcarbon.service.ItemDraft;
 import com.campus.lowcarbon.service.ItemService;
 import com.campus.lowcarbon.service.MessageService;
 import com.campus.lowcarbon.service.ReviewService;
+import com.campus.lowcarbon.service.StatisticsService;
 import com.campus.lowcarbon.service.UserService;
 
 /**
@@ -36,6 +38,8 @@ public final class TestContext {
     private final ExchangeService exchangeService;
     private final ReviewService reviewService;
     private final MessageService messageService;
+    private final StatisticsService statisticsService;
+    private final ExportService exportService;
 
     public TestContext(Path directory) {
         Path file = directory.resolve("campus-test.db");
@@ -51,6 +55,10 @@ public final class TestContext {
         this.reviewService = new ReviewService(daoFactory.reviewDao(), daoFactory.exchangeRecordDao(), userService);
         this.messageService = new MessageService(daoFactory.userDao(), daoFactory.itemDao(),
                 daoFactory.itemMessageDao());
+        this.statisticsService = new StatisticsService(daoFactory.itemDao(), daoFactory.userDao(),
+                daoFactory.exchangeRecordDao(), daoFactory.reviewDao(), daoFactory.statisticsDao());
+        this.exportService = new ExportService(daoFactory.itemDao(), daoFactory.userDao(),
+                daoFactory.exchangeRecordDao(), statisticsService);
     }
 
     public Database database() {
@@ -83,6 +91,14 @@ public final class TestContext {
 
     public MessageService messageService() {
         return messageService;
+    }
+
+    public StatisticsService statisticsService() {
+        return statisticsService;
+    }
+
+    public ExportService exportService() {
+        return exportService;
     }
 
     /** 建一个学生账号。 */

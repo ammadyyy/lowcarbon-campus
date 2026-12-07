@@ -17,12 +17,8 @@ import javax.swing.JPasswordField;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 
+import com.campus.lowcarbon.ApplicationContext;
 import com.campus.lowcarbon.domain.User;
-import com.campus.lowcarbon.service.CategoryService;
-import com.campus.lowcarbon.service.ExchangeService;
-import com.campus.lowcarbon.service.ItemService;
-import com.campus.lowcarbon.service.MessageService;
-import com.campus.lowcarbon.service.ReviewService;
 import com.campus.lowcarbon.service.UserService;
 
 /** 登录/注册窗口：登录成功后打开主窗口。 */
@@ -30,12 +26,8 @@ public final class LoginFrame extends JFrame {
 
     private static final long serialVersionUID = 1L;
 
+    private final ApplicationContext application;
     private final UserService userService;
-    private final ItemService itemService;
-    private final CategoryService categoryService;
-    private final ExchangeService exchangeService;
-    private final ReviewService reviewService;
-    private final MessageService messageService;
 
     private final JTextField loginName = new JTextField(16);
     private final JPasswordField loginPassword = new JPasswordField(16);
@@ -44,18 +36,9 @@ public final class LoginFrame extends JFrame {
     private final JPasswordField registerConfirm = new JPasswordField(16);
     private final JTextField registerContact = new JTextField(16);
 
-    public LoginFrame(UserService userService,
-                      ItemService itemService,
-                      CategoryService categoryService,
-                      ExchangeService exchangeService,
-                      ReviewService reviewService,
-                      MessageService messageService) {
-        this.userService = userService;
-        this.itemService = itemService;
-        this.categoryService = categoryService;
-        this.exchangeService = exchangeService;
-        this.reviewService = reviewService;
-        this.messageService = messageService;
+    public LoginFrame(ApplicationContext application) {
+        this.application = application;
+        this.userService = application.userService();
 
         setTitle("低碳校园资源循环流转系统 - 登录");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -203,8 +186,7 @@ public final class LoginFrame extends JFrame {
     }
 
     private void openMain(User user) {
-        UiContext context = new UiContext(userService, itemService, categoryService,
-                exchangeService, reviewService, messageService, user);
+        UiContext context = new UiContext(application, user);
         MainFrame frame = new MainFrame(context);
         frame.setVisible(true);
         dispose();

@@ -159,6 +159,21 @@ public class InMemoryItemDao implements ItemDao {
     }
 
     @Override
+    public List<Item> findAll() {
+        List<Item> result = new ArrayList<Item>();
+        for (Item item : storage.values()) {
+            result.add(withFavoriteCount(item));
+        }
+        Collections.sort(result, new Comparator<Item>() {
+            @Override
+            public int compare(Item left, Item right) {
+                return Long.compare(left.getId(), right.getId());
+            }
+        });
+        return result;
+    }
+
+    @Override
     public boolean deleteById(long itemId) {
         return storage.remove(itemId) != null;
     }
